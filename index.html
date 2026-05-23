@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PulseLink 调试台</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="rail">
+        <div class="brand">
+          <div class="brand-mark">PL</div>
+          <div>
+            <strong>PulseLink</strong>
+            <span>Serial / TCP Lab</span>
+          </div>
+        </div>
+
+        <div class="create-panel">
+          <button class="primary-action" id="connectSerialBtn" type="button">
+            <span class="icon">+</span>
+            新建串口会话
+          </button>
+          <button class="ghost-action" id="createTcpServerBtn" type="button">
+            <span class="icon">+</span>
+            新建 TCP 服务端
+          </button>
+        </div>
+
+        <section class="side-section">
+          <div class="section-title">会话</div>
+          <div class="session-list" id="sessionList"></div>
+        </section>
+
+        <section class="side-section agent-card">
+          <div class="section-title">本地 Agent</div>
+          <label class="field">
+            <span>WebSocket 地址</span>
+            <input id="agentUrlInput" value="ws://127.0.0.1:17321">
+          </label>
+          <button class="ghost-action" id="connectAgentBtn" type="button">连接 Agent</button>
+          <p id="agentStatus">未连接。本地 TCP 服务端需要 Agent 承载。</p>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <span class="eyebrow">Multi Channel Debug Console</span>
+            <h1>工业通信调试台</h1>
+          </div>
+          <div class="status-strip">
+            <div><span id="statSessions">0</span><small>会话</small></div>
+            <div><span id="statRx">0 B</span><small>接收</small></div>
+            <div><span id="statTx">0 B</span><small>发送</small></div>
+          </div>
+        </header>
+
+        <section class="config-bar">
+          <div class="config-group serial-config">
+            <label>
+              <span>波特率</span>
+              <select id="baudRateInput">
+                <option>9600</option>
+                <option>19200</option>
+                <option>38400</option>
+                <option>57600</option>
+                <option selected>115200</option>
+                <option>230400</option>
+                <option>460800</option>
+                <option>921600</option>
+              </select>
+            </label>
+            <label>
+              <span>数据位</span>
+              <select id="dataBitsInput">
+                <option>7</option>
+                <option selected>8</option>
+              </select>
+            </label>
+            <label>
+              <span>校验</span>
+              <select id="parityInput">
+                <option value="none" selected>None</option>
+                <option value="even">Even</option>
+                <option value="odd">Odd</option>
+              </select>
+            </label>
+            <label>
+              <span>停止位</span>
+              <select id="stopBitsInput">
+                <option selected>1</option>
+                <option>2</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="config-group tcp-config">
+            <label>
+              <span>监听地址</span>
+              <input id="tcpHostInput" value="0.0.0.0">
+            </label>
+            <label>
+              <span>监听端口</span>
+              <input id="tcpPortInput" type="number" min="1" max="65535" value="502">
+            </label>
+            <button class="ghost-action" id="listenTcpBtn" type="button">开始监听</button>
+          </div>
+        </section>
+
+        <section class="terminal-layout">
+          <div class="terminal-panel">
+            <div class="panel-toolbar">
+              <div>
+                <strong id="activeTitle">尚未建立会话</strong>
+                <span id="activeSubtitle">选择串口或创建 TCP 服务端后开始调试</span>
+              </div>
+              <div class="toolbar-actions">
+                <label class="toggle">
+                  <input type="checkbox" id="hexViewToggle">
+                  <span>HEX</span>
+                </label>
+                <label class="toggle">
+                  <input type="checkbox" id="timestampToggle" checked>
+                  <span>时间</span>
+                </label>
+                <button class="icon-button" id="clearLogBtn" type="button" title="清空日志">CLR</button>
+                <button class="icon-button" id="exportLogBtn" type="button" title="导出日志">EXP</button>
+              </div>
+            </div>
+
+            <div class="terminal-output" id="terminalOutput">
+              <div class="empty-state">
+                <strong>等待连接</strong>
+                <span>接收数据、连接事件和协议解析结果会显示在这里。</span>
+              </div>
+            </div>
+
+            <div class="send-panel">
+              <div class="send-tools">
+                <label class="toggle">
+                  <input type="checkbox" id="hexSendToggle">
+                  <span>HEX 发送</span>
+                </label>
+                <select id="lineEndingSelect">
+                  <option value="">不追加</option>
+                  <option value="\r">CR</option>
+                  <option value="\n">LF</option>
+                  <option value="\r\n" selected>CRLF</option>
+                </select>
+                <label class="target-picker">
+                  <span>目标</span>
+                  <select id="sendTargetSelect">
+                    <option value="default">默认</option>
+                    <option value="broadcast">全部客户端</option>
+                  </select>
+                </label>
+              </div>
+              <textarea id="sendInput" rows="3" placeholder="输入要发送的数据，例如 AT 或 01 03 00 00 00 02"></textarea>
+              <div class="send-actions">
+                <button class="ghost-action" id="saveCommandBtn" type="button">收藏命令</button>
+                <button class="primary-action" id="sendBtn" type="button">发送</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="inspector">
+            <section>
+              <div class="section-title">协议视图</div>
+              <div class="segmented" id="protocolTabs">
+                <button class="active" data-protocol="raw" type="button">RAW</button>
+                <button data-protocol="modbus-rtu" type="button">RTU</button>
+                <button data-protocol="modbus-tcp" type="button">TCP</button>
+              </div>
+              <div class="metric-grid">
+                <div><strong id="metricStatus">Idle</strong><span>状态</span></div>
+                <div><strong id="metricPeers">0</strong><span>客户端</span></div>
+                <div><strong id="metricPackets">0</strong><span>帧/事件</span></div>
+                <div><strong id="metricLast">--</strong><span>最近数据</span></div>
+              </div>
+            </section>
+
+            <section>
+              <div class="section-title">客户端</div>
+              <div class="peer-list" id="peerList">
+                <span class="muted">TCP 服务端会话建立后显示远端客户端。</span>
+              </div>
+            </section>
+
+            <section>
+              <div class="section-title">快捷命令</div>
+              <div class="quick-commands" id="quickCommands">
+                <button data-command="AT" type="button">AT</button>
+                <button data-command="AT+RST" type="button">AT+RST</button>
+                <button data-command="01 03 00 00 00 02 C4 0B" data-hex="true" type="button">Modbus RTU</button>
+                <button data-command="00 01 00 00 00 06 01 03 00 00 00 02" data-hex="true" type="button">Modbus TCP</button>
+              </div>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
